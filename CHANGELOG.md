@@ -5,6 +5,7 @@
 
 ### Changed
 
+- quick-junit now uses [`jiff`](https://docs.rs/jiff) for timestamps (via the [`rfc3339-jiff`](https://docs.rs/rfc3339-jiff) crate) rather than the now-deprecated [`chrono`](https://docs.rs/chrono).
 - MSRV updated to Rust 1.85.
 
 ## [0.8.0] - 2026-09-10

@@ -3,7 +3,11 @@
 
 //! Tests for deserialization error paths and error kinds.
 
-use quick_junit::{DeserializeErrorKind, PathElement, Report};
+use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp};
+
+fn new_year_2023_utc() -> Rfc3339Timestamp {
+    "2023-01-01T00:00:00Z".parse().expect("valid timestamp")
+}
 
 /// Helper to assert error kind and path.
 fn assert_error(
@@ -656,10 +660,7 @@ fn test_empty_testsuites_with_all_attributes() {
         report.uuid.unwrap().to_string(),
         "550e8400-e29b-41d4-a716-446655440000"
     );
-    assert_eq!(
-        report.timestamp.unwrap().to_rfc3339(),
-        "2023-01-01T00:00:00+00:00"
-    );
+    assert_eq!(report.timestamp, Some(new_year_2023_utc()));
     assert_eq!(
         report.time.unwrap(),
         std::time::Duration::from_secs_f64(1.5)
@@ -705,10 +706,7 @@ fn test_empty_testsuite_with_timestamp_and_time() {
 
     let report = Report::deserialize_from_str(xml).unwrap();
     let suite = &report.test_suites[0];
-    assert_eq!(
-        suite.timestamp.unwrap().to_rfc3339(),
-        "2023-01-01T00:00:00+00:00"
-    );
+    assert_eq!(suite.timestamp, Some(new_year_2023_utc()));
     assert_eq!(suite.time.unwrap(), std::time::Duration::from_secs_f64(1.5));
 }
 
@@ -775,10 +773,7 @@ fn test_empty_testcase_with_all_attributes() {
     let test_case = &report.test_suites[0].test_cases[0];
     assert_eq!(test_case.classname.as_ref().unwrap().as_str(), "MyClass");
     assert_eq!(test_case.assertions, Some(5));
-    assert_eq!(
-        test_case.timestamp.unwrap().to_rfc3339(),
-        "2023-01-01T00:00:00+00:00"
-    );
+    assert_eq!(test_case.timestamp, Some(new_year_2023_utc()));
     assert_eq!(
         test_case.time.unwrap(),
         std::time::Duration::from_secs_f64(1.5)
@@ -877,10 +872,7 @@ fn test_status_element_with_timestamp_and_time() {
     let test_case = &report.test_suites[0].test_cases[0];
     if let quick_junit::TestCaseStatus::Success { flaky_runs } = &test_case.status {
         assert_eq!(flaky_runs.len(), 1);
-        assert_eq!(
-            flaky_runs[0].timestamp.unwrap().to_rfc3339(),
-            "2023-01-01T00:00:00+00:00"
-        );
+        assert_eq!(flaky_runs[0].timestamp, Some(new_year_2023_utc()));
         assert_eq!(
             flaky_runs[0].time.unwrap(),
             std::time::Duration::from_secs_f64(1.5)

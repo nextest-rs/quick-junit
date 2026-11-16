@@ -85,3 +85,4 @@ mod proptest_impls;
 
 pub use errors::*;
 pub use report::*;
+pub use rfc3339_jiff::{self, Rfc3339Timestamp};

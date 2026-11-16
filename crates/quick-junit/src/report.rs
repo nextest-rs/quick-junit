@@ -3,11 +3,10 @@
 
 #[cfg(feature = "proptest")]
 use crate::proptest_impls::{
-    datetime_strategy, duration_strategy, test_name_strategy, text_node_strategy,
+    duration_strategy, test_name_strategy, text_node_strategy, timestamp_strategy,
     xml_attr_index_map_strategy,
 };
-use crate::{SerializeError, serialize::serialize_report};
-use chrono::{DateTime, FixedOffset};
+use crate::{Rfc3339Timestamp, SerializeError, serialize::serialize_report};
 use indexmap::map::IndexMap;
 use newtype_uuid::{GenericUuid, TypedUuid, TypedUuidKind, TypedUuidTag};
 #[cfg(feature = "proptest")]
@@ -43,7 +42,7 @@ pub struct Report {
     /// The time at which the first test in this report began execution.
     ///
     /// This is not part of the JUnit spec, but may be useful for some tools.
-    pub timestamp: Option<DateTime<FixedOffset>>,
+    pub timestamp: Option<Rfc3339Timestamp>,
 
     /// The overall time taken by the test suite.
     ///
@@ -139,8 +138,11 @@ impl Report {
     }
 
     /// Sets the start timestamp for the report.
-    pub fn set_timestamp(&mut self, timestamp: impl Into<DateTime<FixedOffset>>) -> &mut Self {
-        self.timestamp = Some(timestamp.into());
+    ///
+    /// Note: While serializing to XML, this crate only preserves milliseconds,
+    /// so finer fractions of a second than that won't roundtrip.
+    pub fn set_timestamp(&mut self, timestamp: Rfc3339Timestamp) -> &mut Self {
+        self.timestamp = Some(timestamp);
         self
     }
 
@@ -242,7 +244,7 @@ pub struct TestSuite {
     pub failures: usize,
 
     /// The time at which the TestSuite began execution.
-    pub timestamp: Option<DateTime<FixedOffset>>,
+    pub timestamp: Option<Rfc3339Timestamp>,
 
     /// The overall time taken by the TestSuite.
     pub time: Option<Duration>,
@@ -284,8 +286,11 @@ impl TestSuite {
     }
 
     /// Sets the start timestamp for the TestSuite.
-    pub fn set_timestamp(&mut self, timestamp: impl Into<DateTime<FixedOffset>>) -> &mut Self {
-        self.timestamp = Some(timestamp.into());
+    ///
+    /// Note: While serializing to XML, this crate only preserves milliseconds,
+    /// so finer fractions of a second than that won't roundtrip.
+    pub fn set_timestamp(&mut self, timestamp: Rfc3339Timestamp) -> &mut Self {
+        self.timestamp = Some(timestamp);
         self
     }
 
@@ -389,8 +394,8 @@ pub struct TestCase {
     /// The time at which this test case began execution.
     ///
     /// This is not part of the JUnit spec, but may be useful for some tools.
-    #[cfg_attr(feature = "proptest", strategy(option::of(datetime_strategy())))]
-    pub timestamp: Option<DateTime<FixedOffset>>,
+    #[cfg_attr(feature = "proptest", strategy(option::of(timestamp_strategy())))]
+    pub timestamp: Option<Rfc3339Timestamp>,
 
     /// The time it took to execute this test case.
     #[cfg_attr(feature = "proptest", strategy(option::of(duration_strategy())))]
@@ -444,8 +449,11 @@ impl TestCase {
     }
 
     /// Sets the start timestamp for the test case.
-    pub fn set_timestamp(&mut self, timestamp: impl Into<DateTime<FixedOffset>>) -> &mut Self {
-        self.timestamp = Some(timestamp.into());
+    ///
+    /// Note: While serializing to XML, this crate only preserves milliseconds,
+    /// so finer fractions of a second than that won't roundtrip.
+    pub fn set_timestamp(&mut self, timestamp: Rfc3339Timestamp) -> &mut Self {
+        self.timestamp = Some(timestamp);
         self
     }
 
@@ -671,8 +679,8 @@ pub struct TestRerun {
     /// The time at which this rerun began execution.
     ///
     /// This is not part of the JUnit spec, but may be useful for some tools.
-    #[cfg_attr(feature = "proptest", strategy(option::of(datetime_strategy())))]
-    pub timestamp: Option<DateTime<FixedOffset>>,
+    #[cfg_attr(feature = "proptest", strategy(option::of(timestamp_strategy())))]
+    pub timestamp: Option<Rfc3339Timestamp>,
 
     /// The time it took to execute this rerun.
     ///
@@ -719,8 +727,11 @@ impl TestRerun {
     }
 
     /// Sets the start timestamp for this rerun.
-    pub fn set_timestamp(&mut self, timestamp: impl Into<DateTime<FixedOffset>>) -> &mut Self {
-        self.timestamp = Some(timestamp.into());
+    ///
+    /// Note: While serializing to XML, this crate only preserves milliseconds,
+    /// so finer fractions of a second than that won't roundtrip.
+    pub fn set_timestamp(&mut self, timestamp: Rfc3339Timestamp) -> &mut Self {
+        self.timestamp = Some(timestamp);
         self
     }
 
