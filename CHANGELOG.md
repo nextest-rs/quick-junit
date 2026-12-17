@@ -3,6 +3,8 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+## [0.9.0] - 2026-12-17
+
 ### Changed
 
 - quick-junit now uses [`jiff`](https://docs.rs/jiff) for timestamps (via the [`rfc3339-jiff`](https://docs.rs/rfc3339-jiff) crate) rather than the now-deprecated [`chrono`](https://docs.rs/chrono).
@@ -187,6 +189,7 @@ Internal dependency update: `quick-xml` updated to 0.37.1.
 - Initial version.
 
 <!-- next-url -->
+[0.9.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.9.0
 [0.8.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.8.0
 [0.7.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.7.0
 [0.6.1]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.6.1
