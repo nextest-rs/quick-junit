@@ -72,8 +72,8 @@ pub(crate) fn duration_strategy() -> impl Strategy<Value = Duration> {
 }
 
 /// Strategy for generating an IndexMap with XML attribute names as keys
-pub(crate) fn xml_attr_index_map_strategy(
-) -> impl Strategy<Value = indexmap::IndexMap<XmlString, XmlString>> {
+pub(crate) fn xml_attr_index_map_strategy()
+-> impl Strategy<Value = indexmap::IndexMap<XmlString, XmlString>> {
     collection::hash_map(xml_attr_name_strategy(), any::<XmlString>(), 0..3)
         .prop_map(|hm| hm.into_iter().collect())
 }
