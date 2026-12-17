@@ -9,8 +9,8 @@ use crate::{
 };
 use chrono::{DateTime, FixedOffset};
 use quick_xml::{
-    events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event},
     Writer,
+    events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event},
 };
 use std::{io, time::Duration};
 

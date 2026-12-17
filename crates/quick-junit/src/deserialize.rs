@@ -10,9 +10,9 @@ use chrono::{DateTime, FixedOffset};
 use indexmap::IndexMap;
 use newtype_uuid::GenericUuid;
 use quick_xml::{
+    Reader,
     escape::{resolve_xml_entity, unescape_with},
     events::{BytesStart, Event},
-    Reader,
 };
 use std::{io::BufRead, time::Duration};
 
@@ -104,7 +104,7 @@ fn deserialize_report<R: BufRead>(reader: &mut Reader<R>) -> Result<Report, Dese
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::XmlError(e),
                     root_path.clone(),
-                ))
+                ));
             }
         }
         buf.clear();
@@ -354,14 +354,14 @@ fn deserialize_test_suite<R: BufRead>(
                         "unexpected EOF in <testsuite>".to_string(),
                     ),
                     suite_path,
-                ))
+                ));
             }
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::XmlError(e),
                     suite_path,
-                ))
+                ));
             }
         }
         buf.clear();
@@ -519,14 +519,14 @@ fn deserialize_test_case<R: BufRead>(
                         "unexpected EOF in <testcase>".to_string(),
                     ),
                     case_path,
-                ))
+                ));
             }
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::XmlError(e),
                     case_path,
-                ))
+                ));
             }
         }
         buf.clear();
@@ -657,7 +657,7 @@ fn deserialize_status_element<R: BufRead>(
                     String::from_utf8_lossy(element.name().as_ref()).to_string(),
                 ),
                 path.to_vec(),
-            ))
+            ));
         }
     };
 
@@ -785,14 +785,14 @@ fn deserialize_status_element<R: BufRead>(
                             "unexpected EOF in status element".to_string(),
                         ),
                         status_path,
-                    ))
+                    ));
                 }
                 Ok(_) => {}
                 Err(e) => {
                     return Err(DeserializeError::new(
                         DeserializeErrorKind::XmlError(e),
                         status_path,
-                    ))
+                    ));
                 }
             }
             buf.clear();
@@ -1012,14 +1012,14 @@ fn deserialize_properties<R: BufRead>(
                         "unexpected EOF in <properties>".to_string(),
                     ),
                     prop_path,
-                ))
+                ));
             }
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::XmlError(e),
                     prop_path,
-                ))
+                ));
             }
         }
         buf.clear();
@@ -1123,14 +1123,14 @@ fn read_text_content<R: BufRead>(
                         String::from_utf8_lossy(element_name)
                     )),
                     path.to_vec(),
-                ))
+                ));
             }
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::XmlError(e),
                     path.to_vec(),
-                ))
+                ));
             }
         }
         buf.clear();

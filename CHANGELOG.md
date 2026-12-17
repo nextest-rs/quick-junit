@@ -3,6 +3,10 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+### Changed
+
+- MSRV updated to Rust 1.85.
+
 ## [0.8.0] - 2026-09-10
 
 ### Changed

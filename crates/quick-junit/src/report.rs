@@ -6,7 +6,7 @@ use crate::proptest_impls::{
     datetime_strategy, duration_strategy, test_name_strategy, text_node_strategy,
     xml_attr_index_map_strategy,
 };
-use crate::{serialize::serialize_report, SerializeError};
+use crate::{SerializeError, serialize::serialize_report};
 use chrono::{DateTime, FixedOffset};
 use indexmap::map::IndexMap;
 use newtype_uuid::{GenericUuid, TypedUuid, TypedUuidKind, TypedUuidTag};
