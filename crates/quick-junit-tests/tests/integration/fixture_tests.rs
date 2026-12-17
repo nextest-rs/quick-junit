@@ -1,12 +1,13 @@
 // Copyright (c) The nextest Contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::DateTime;
 use goldenfile::Mint;
+use jiff::fmt::rfc2822;
 use owo_colors::OwoColorize;
 use pretty_assertions::assert_eq;
 use quick_junit::{
-    FlakyOrRerun, NonSuccessKind, Property, Report, TestCase, TestCaseStatus, TestRerun, TestSuite,
+    FlakyOrRerun, NonSuccessKind, Property, Report, Rfc3339Timestamp, TestCase, TestCaseStatus,
+    TestRerun, TestSuite,
 };
 use std::time::Duration;
 
@@ -45,19 +46,18 @@ fn unnamed_report() -> Report {
     report
 }
 
+fn rfc3339_timestamp(rfc2822: &str) -> Rfc3339Timestamp {
+    let zoned_date_time = rfc2822::parse(rfc2822).expect("valid RFC 2822 datetime");
+    Rfc3339Timestamp::try_from(&zoned_date_time).expect("RFC 3339-compatible datetime")
+}
+
 fn basic_report() -> Report {
     let mut report = Report::new("my-test-run");
-    report.set_timestamp(
-        DateTime::parse_from_rfc2822("Thu, 1 Apr 2021 10:52:37 -0800")
-            .expect("valid RFC2822 datetime"),
-    );
+    report.set_timestamp(rfc3339_timestamp("Thu, 1 Apr 2021 10:52:37 -0800"));
     report.set_time(Duration::new(42, 235_000_000));
 
     let mut test_suite = TestSuite::new("testsuite0");
-    test_suite.set_timestamp(
-        DateTime::parse_from_rfc2822("Thu, 1 Apr 2021 10:52:39 -0800")
-            .expect("valid RFC2822 datetime"),
-    );
+    test_suite.set_timestamp(rfc3339_timestamp("Thu, 1 Apr 2021 10:52:39 -0800"));
 
     // ---
 
@@ -97,10 +97,7 @@ fn basic_report() -> Report {
     // no description to test that.
     let mut test_case = TestCase::new("testcase3", test_case_status);
     test_case
-        .set_timestamp(
-            DateTime::parse_from_rfc2822("Thu, 1 Apr 2021 11:52:41 -0700")
-                .expect("valid RFC2822 datetime"),
-        )
+        .set_timestamp(rfc3339_timestamp("Thu, 1 Apr 2021 11:52:41 -0700"))
         .set_assertions(20)
         .set_system_out("testcase3 output")
         .set_system_err("testcase3 error");

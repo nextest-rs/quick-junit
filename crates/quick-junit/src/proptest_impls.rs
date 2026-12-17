@@ -6,10 +6,10 @@
 //! These implementations enable property-based testing of serialization and deserialization.
 
 use crate::{
-    FlakyOrRerun, NonSuccessKind, NonSuccessReruns, Property, Report, ReportUuid, TestCase,
-    TestCaseStatus, TestRerun, TestSuite, XmlString,
+    FlakyOrRerun, NonSuccessKind, NonSuccessReruns, Property, Report, ReportUuid, Rfc3339Timestamp,
+    TestCase, TestCaseStatus, TestRerun, TestSuite, XmlString,
 };
-use chrono::{DateTime, FixedOffset};
+use jiff::{Timestamp, tz::Offset};
 use proptest::{
     arbitrary::Arbitrary,
     collection, option,
@@ -50,19 +50,24 @@ pub(crate) fn xml_attr_name_strategy() -> impl Strategy<Value = XmlString> {
     "[a-zA-Z_][a-zA-Z0-9_.-]{0,15}".prop_map(XmlString::new)
 }
 
-/// Strategy for generating arbitrary DateTime<FixedOffset>
-pub(crate) fn datetime_strategy() -> impl Strategy<Value = DateTime<FixedOffset>> {
+/// A strategy for timestamps in XML round-trip tests.
+///
+/// The strategy generates timestamps with millisecond precision because the XML
+/// `timestamp` attribute is written with exactly three fractional digits.
+pub(crate) fn timestamp_strategy() -> impl Strategy<Value = Rfc3339Timestamp> {
     // Generate timestamps within a reasonable range (2000-2100)
     // to avoid edge cases with very old or very future dates
-    // Generate offsets in minute increments only (RFC 3339 doesn't preserve seconds in offsets)
-    (946684800i64..4102444800i64, -1440i32..1440i32).prop_map(|(secs, offset_minutes)| {
-        let offset_secs = offset_minutes * 60;
-        let offset =
-            FixedOffset::east_opt(offset_secs).unwrap_or(FixedOffset::east_opt(0).unwrap());
-        DateTime::from_timestamp(secs, 0)
-            .unwrap()
-            .with_timezone(&offset)
-    })
+    // offset_minutes represents every offset that RFC 3339 can express, which
+    // is any whole number of minutes less than a day (1440 minutes) from UTC.
+    (946684800i64..4102444800i64, 0i32..1000, -1439i32..=1439i32).prop_map(
+        |(secs, millis, offset_minutes)| {
+            let offset = Offset::from_seconds(offset_minutes * 60).expect("offset is within a day");
+            let timestamp = Timestamp::new(secs, millis * 1_000_000)
+                .expect("timestamp is between 2000 and 2100");
+            Rfc3339Timestamp::new(timestamp, offset)
+                .expect("offset and year are RFC 3339-compatible")
+        },
+    )
 }
 
 /// Strategy for generating arbitrary Duration
@@ -130,7 +135,7 @@ impl Arbitrary for TestSuite {
     fn arbitrary_with(_args: Self::Parameters) -> Self::Strategy {
         (
             test_name_strategy(),
-            option::of(datetime_strategy()),
+            option::of(timestamp_strategy()),
             option::of(duration_strategy()),
             option::of(0..=1000usize),
             test_suite_children_strategy(),
@@ -191,7 +196,7 @@ impl Arbitrary for Report {
         (
             option::of(test_name_strategy()),
             any::<Option<ReportUuid>>(),
-            option::of(datetime_strategy()),
+            option::of(timestamp_strategy()),
             option::of(duration_strategy()),
             collection::vec(any::<TestSuite>(), 0..5),
         )

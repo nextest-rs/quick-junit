@@ -3,10 +3,9 @@
 
 use crate::{
     DeserializeError, DeserializeErrorKind, FlakyOrRerun, NonSuccessKind, NonSuccessReruns,
-    PathElement, Property, Report, ReportUuid, TestCase, TestCaseStatus, TestRerun, TestSuite,
-    XmlString,
+    PathElement, Property, Report, ReportUuid, Rfc3339Timestamp, TestCase, TestCaseStatus,
+    TestRerun, TestSuite, XmlString,
 };
-use chrono::{DateTime, FixedOffset};
 use indexmap::IndexMap;
 use newtype_uuid::GenericUuid;
 use quick_xml::{
@@ -558,7 +557,7 @@ struct StatusElementData {
     stack_trace: Option<XmlString>,
     system_out: Option<XmlString>,
     system_err: Option<XmlString>,
-    timestamp: Option<DateTime<FixedOffset>>,
+    timestamp: Option<Rfc3339Timestamp>,
     time: Option<Duration>,
 }
 
@@ -1197,12 +1196,12 @@ fn parse_duration(bytes: &[u8], path: &[PathElement]) -> Result<Duration, Deseri
 fn parse_timestamp(
     bytes: &[u8],
     path: &[PathElement],
-) -> Result<DateTime<FixedOffset>, DeserializeError> {
+) -> Result<Rfc3339Timestamp, DeserializeError> {
     let s = std::str::from_utf8(bytes)
         .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    DateTime::parse_from_rfc3339(s).map_err(|_| {
+    s.parse().map_err(|error| {
         DeserializeError::new(
-            DeserializeErrorKind::ParseTimestampError(s.to_string()),
+            DeserializeErrorKind::ParseTimestampError(error),
             path.to_vec(),
         )
     })

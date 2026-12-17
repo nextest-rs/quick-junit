@@ -114,8 +114,8 @@ pub enum DeserializeErrorKind {
     ParseFloatError(#[from] std::num::ParseFloatError),
 
     /// An error occurred while parsing a timestamp.
-    #[error("invalid timestamp: {0}")]
-    ParseTimestampError(String),
+    #[error("invalid timestamp")]
+    ParseTimestampError(#[source] rfc3339_jiff::ParseError),
 
     /// An error occurred while parsing a duration.
     #[error("invalid duration: {0}")]

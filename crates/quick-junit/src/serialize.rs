@@ -4,14 +4,14 @@
 //! Serialize a `Report`.
 
 use crate::{
-    FlakyOrRerun, NonSuccessKind, Property, Report, SerializeError, TestCase, TestCaseStatus,
-    TestRerun, TestSuite, XmlString,
+    FlakyOrRerun, NonSuccessKind, Property, Report, Rfc3339Timestamp, SerializeError, TestCase,
+    TestCaseStatus, TestRerun, TestSuite, XmlString,
 };
-use chrono::{DateTime, FixedOffset};
 use quick_xml::{
     Writer,
     events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event},
 };
+use rfc3339_jiff::fmt::{DateTimePrinter, Precision, ZeroOffset};
 use std::{io, time::Duration};
 
 static TESTSUITES_TAG: &str = "testsuites";
@@ -29,6 +29,10 @@ static STACK_TRACE_TAG: &str = "stackTrace";
 static SKIPPED_TAG: &str = "skipped";
 static SYSTEM_OUT_TAG: &str = "system-out";
 static SYSTEM_ERR_TAG: &str = "system-err";
+
+const TIMESTAMP_PRINTER: DateTimePrinter = DateTimePrinter::new()
+    .precision(Precision::Fixed(3))
+    .zero_offset(ZeroOffset::Numeric);
 
 pub(crate) fn serialize_report(
     report: &Report,
@@ -444,13 +448,12 @@ fn serialize_end_tag(
     writer.write_event(Event::End(end_tag))
 }
 
-fn serialize_timestamp(tag: &mut BytesStart<'_>, timestamp: &DateTime<FixedOffset>) {
-    // The format string is obtained from https://docs.rs/chrono/0.4.19/chrono/format/strftime/index.html#fn8.
-    // The only change is that this only prints timestamps up to 3 decimal places (to match times).
-    static RFC_3339_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.3f%:z";
+fn serialize_timestamp(tag: &mut BytesStart<'_>, timestamp: &Rfc3339Timestamp) {
     tag.push_attribute((
         "timestamp",
-        format!("{}", timestamp.format(RFC_3339_FORMAT)).as_str(),
+        TIMESTAMP_PRINTER
+            .rfc3339_timestamp_to_string(timestamp)
+            .as_str(),
     ));
 }
 

@@ -1,17 +1,18 @@
 // Copyright (c) The nextest Contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::{DateTime, FixedOffset, TimeZone};
+use jiff::{Timestamp, tz::Offset};
 use proptest::prelude::*;
-use quick_junit::{DeserializeErrorKind, Report};
+use quick_junit::{
+    DeserializeErrorKind, Report, Rfc3339Timestamp,
+    rfc3339_jiff::{ParseError, RangeError},
+};
 use test_strategy::proptest;
 
-fn timestamp(secs: i64, nanos: u32, offset_secs: i32) -> DateTime<FixedOffset> {
-    FixedOffset::east_opt(offset_secs)
-        .expect("offset is in range")
-        .timestamp_opt(secs, nanos)
-        .single()
-        .expect("timestamp is in range")
+fn timestamp(secs: i64, nanos: i32, offset_secs: i32) -> Result<Rfc3339Timestamp, RangeError> {
+    let offset = Offset::from_seconds(offset_secs).expect("offset is in range");
+    let timestamp = Timestamp::new(secs, nanos).expect("timestamp is in range");
+    Rfc3339Timestamp::new(timestamp, offset)
 }
 
 fn serialized_timestamp(report: &Report) -> String {
@@ -40,7 +41,7 @@ fn reserialize(input: &str) -> Option<String> {
 
 #[test]
 fn timestamp_serialize() {
-    let cases: &[(i64, u32, i32, &str)] = &[
+    let cases: &[(i64, i32, i32, &str)] = &[
         (1617299557, 0, -8 * 3600, "2021-04-01T09:52:37.000-08:00"),
         (1617299557, 0, 0, "2021-04-01T17:52:37.000+00:00"),
         (1617299557, 123_999_999, 0, "2021-04-01T17:52:37.123+00:00"),
@@ -51,14 +52,14 @@ fn timestamp_serialize() {
             "2021-04-01T18:52:37.999+01:00",
         ),
         (1617299557, 1, 19800, "2021-04-01T23:22:37.000+05:30"),
-        (1617299557, 0, 19815, "2021-04-01T23:22:52.000+05:30"),
-        (1617299557, 0, -1, "2021-04-01T17:52:36.000-00:00"),
         (-62167219200, 0, 0, "0000-01-01T00:00:00.000+00:00"),
     ];
 
     for &(secs, nanos, offset_secs, expected) in cases {
         let mut report = Report::new("r");
-        report.set_timestamp(timestamp(secs, nanos, offset_secs));
+        report.set_timestamp(
+            timestamp(secs, nanos, offset_secs).expect("timestamp is RFC 3339-compatible"),
+        );
         assert_eq!(
             serialized_timestamp(&report),
             expected,
@@ -120,19 +121,20 @@ fn timestamp_deserialize() {
         ),
         (
             "2016-12-31T23:59:60Z",
-            Some("2016-12-31T23:59:60.000+00:00"),
+            Some("2016-12-31T23:59:59.000+00:00"),
         ),
         (
             "2016-12-31T23:59:60.5Z",
-            Some("2016-12-31T23:59:60.500+00:00"),
+            Some("2016-12-31T23:59:59.500+00:00"),
         ),
         (
             "0000-01-01T00:00:00Z",
             Some("0000-01-01T00:00:00.000+00:00"),
         ),
+        ("9999-12-31T23:59:59Z", None),
         (
-            "9999-12-31T23:59:59Z",
-            Some("9999-12-31T23:59:59.000+00:00"),
+            "9999-12-30T22:00:00Z",
+            Some("9999-12-30T22:00:00.000+00:00"),
         ),
         ("2021-04-01T10:52:37,123Z", None),
         ("2021-04-01T10:52:37-0800", None),
@@ -184,4 +186,19 @@ fn canonical_timestamp_strategy() -> impl Strategy<Value = String> {
 #[proptest]
 fn timestamp_offset_roundtrip(#[strategy(canonical_timestamp_strategy())] input: String) {
     prop_assert_eq!(reserialize(&input), Some(input));
+}
+
+#[test]
+fn deserialize_error_carries_timestamp_parse_error() {
+    let input = "2021-04-01T10:52:37+05:30:15";
+    let xml =
+        format!(r#"<testsuites name="r" tests="0" failures="0" errors="0" timestamp="{input}"/>"#);
+    let error = Report::deserialize_from_str(&xml).expect_err("timestamp is rejected");
+    let reaches_parse_error =
+        std::iter::successors(std::error::Error::source(&error), |source| source.source())
+            .any(|source| source.is::<ParseError>());
+    assert!(
+        reaches_parse_error,
+        "error chain reaches an rfc3339_jiff::ParseError: {error}"
+    );
 }
