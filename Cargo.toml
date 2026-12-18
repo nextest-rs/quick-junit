@@ -12,7 +12,7 @@ goldenfile = "1.7.3"
 indexmap = "2.11.4"
 jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 newtype-uuid = "1.3.2"
-owo-colors = "4.1.0"
+owo-colors = "4.4.2"
 pretty_assertions = "1.4.1"
 proptest = "1.7.0"
 quick-junit = { path = "crates/quick-junit" }
