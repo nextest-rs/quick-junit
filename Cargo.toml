@@ -20,7 +20,7 @@ quick-xml = "0.41.0"
 rfc3339-jiff = "0.2.0"
 strip-ansi-escapes = "0.2.1"
 test-strategy = "0.4.5"
-thiserror = "2.0.20"
+thiserror = "2.0.21"
 uuid = "1.17.0"
 xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
 
