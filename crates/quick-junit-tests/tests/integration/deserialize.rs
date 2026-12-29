@@ -3,7 +3,7 @@
 
 //! Tests for deserialization error paths and error kinds.
 
-use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp};
+use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp, TestCaseStatus};
 
 fn new_year_2023_utc() -> Rfc3339Timestamp {
     "2023-01-01T00:00:00Z".parse().expect("valid timestamp")
@@ -1031,6 +1031,61 @@ fn test_invalid_entity_reference_in_system_out() {
     assert_error(
         xml,
         |kind| matches!(kind, DeserializeErrorKind::InvalidStructure(_)),
+        &[
+            PathElement::TestSuites,
+            PathElement::TestSuite(0, Some("suite".to_string())),
+            PathElement::TestCase(0, Some("test".to_string())),
+            PathElement::SystemOut,
+        ],
+    );
+}
+
+#[test]
+fn test_character_references() {
+    // PHPUnit writes the carriage return of a CRLF line break as `&#13;`.
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="test" tests="1" failures="1" errors="0">
+    <testsuite name="suite" tests="1" disabled="0" errors="0" failures="1">
+        <testcase name="test">
+            <failure>line 1&#13;
+line 2 &#10007; &lt;end&gt;</failure>
+            <system-out>out 1&#xD;
+out 2 &#x2717; &amp; more</system-out>
+        </testcase>
+    </testsuite>
+</testsuites>"#;
+
+    let report = Report::deserialize_from_str(xml).unwrap();
+    let case = &report.test_suites[0].test_cases[0];
+
+    // XmlString removes the carriage returns themselves.
+    let TestCaseStatus::NonSuccess { description, .. } = &case.status else {
+        panic!("expected NonSuccess status, found {:?}", case.status);
+    };
+    assert_eq!(
+        description.as_ref().unwrap().as_str(),
+        "line 1\nline 2 \u{2717} <end>"
+    );
+    assert_eq!(
+        case.system_out.as_ref().unwrap().as_str(),
+        "out 1\nout 2 \u{2717} & more"
+    );
+}
+
+#[test]
+fn test_invalid_character_reference_in_system_out() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="test" tests="1" failures="0" errors="0">
+    <testsuite name="suite" tests="1" disabled="0" errors="0" failures="0">
+        <testcase name="test">
+            <system-out>Invalid reference: &#xZZ;</system-out>
+        </testcase>
+    </testsuite>
+</testsuites>"#;
+
+    assert_error(
+        xml,
+        |kind| matches!(kind, DeserializeErrorKind::XmlError(_)),
         &[
             PathElement::TestSuites,
             PathElement::TestSuite(0, Some("suite".to_string())),

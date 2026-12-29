@@ -3,6 +3,10 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+### Fixed
+
+- Character references such as `&#13;` in element text are now deserialized, rather than rejected as unrecognized entities.
+
 ## [0.9.0] - 2026-12-17
 
 ### Changed
