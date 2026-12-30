@@ -3,6 +3,8 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+## [0.10.0] - 2026-12-30
+
 ### Changed
 
 - [`quick-xml`](https://docs.rs/quick-xml) is no longer part of quick-junit's public API, so future breaking changes to quick-xml will not require a breaking change to this crate.
@@ -217,6 +219,7 @@ Internal dependency update: `quick-xml` updated to 0.37.1.
 - Initial version.
 
 <!-- next-url -->
+[0.10.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.10.0
 [0.9.1]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.9.1
 [0.9.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.9.0
 [0.8.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.8.0
