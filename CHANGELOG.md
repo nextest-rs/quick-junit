@@ -3,6 +3,22 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+### Changed
+
+- [`quick-xml`](https://docs.rs/quick-xml) is no longer part of quick-junit's public API, so future breaking changes to quick-xml will not require a breaking change to this crate.
+
+  * The `XmlError`, `AttrError`, and `EscapeError` variants of `DeserializeErrorKind` now contain the new opaque types `XmlError`, `XmlAttrError`, and `XmlEscapeError`.
+  * `SerializeError` and `DeserializeErrorKind` no longer implement `From` for quick-xml's error types.
+- The error messages for the `ParseIntError`, `ParseFloatError`, `ParseUuidError`, `AttrError`, and `EscapeError` variants of `DeserializeErrorKind` no longer include the message of the underlying error. It is still available through `source()`. Previously, code that printed the whole chain of sources showed it twice.
+- I/O errors that occur while reading a report are now reported as `DeserializeErrorKind::IoError`. Previously, they were reported as `DeserializeErrorKind::XmlError`.
+- Reports with invalid UTF-8 anywhere are now rejected. Previously, invalid UTF-8 was accepted in parts of the report that quick-junit ignores, such as comments and unknown attributes.
+
+  If a tag contains invalid UTF-8, the path in the error is now that of the parent element. For example, for an invalid `name` on a `<testsuite>`, the path is now `testsuites` rather than `testsuites/testsuite[0]/@name`.
+- The character references `&#xFFFE;` and `&#xFFFF;`, and attributes without a name such as `<testsuite ="value">`, are now rejected. Neither is allowed in XML.
+- Newlines in attribute values, such as in a multi-line failure `message`, are now serialized as `&#10;`. Previously, they were written as literal newlines, which XML parsers that follow the specification turn into spaces.
+- Internal dependency update: `quick-xml` updated to 0.43.0. In 0.41.0, a crafted report could still make the check for duplicate attributes take quadratic time. This version prevents that.
+- MSRV updated to Rust 1.86.
+
 ## [0.9.1] - 2026-12-30
 
 ### Fixed

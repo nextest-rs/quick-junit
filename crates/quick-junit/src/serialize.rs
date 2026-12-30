@@ -38,7 +38,7 @@ pub(crate) fn serialize_report(
     report: &Report,
     writer: impl io::Write,
 ) -> Result<(), SerializeError> {
-    let mut writer = Writer::new_with_indent(writer, b' ', 4);
+    let mut writer = Writer::new_with_indent(writer, ' ', 4);
 
     let decl = BytesDecl::new("1.0", Some("UTF-8"), None);
     writer.write_event(Event::Decl(decl))?;
@@ -52,7 +52,7 @@ pub(crate) fn serialize_report(
 pub(crate) fn serialize_report_impl(
     report: &Report,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     // Use the destructuring syntax to ensure that all fields are handled.
     let Report {
         name,
@@ -104,7 +104,7 @@ pub(crate) fn serialize_report_impl(
 pub(crate) fn serialize_test_suite(
     test_suite: &TestSuite,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     // Use the destructuring syntax to ensure that all fields are handled.
     let TestSuite {
         name,
@@ -196,7 +196,7 @@ fn serialize_property(property: &Property, writer: &mut Writer<impl io::Write>) 
 fn serialize_test_case(
     test_case: &TestCase,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     let TestCase {
         name,
         classname,
@@ -316,7 +316,7 @@ fn serialize_status(
     description: Option<&str>,
     tag_name: &'static str,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     let mut tag = BytesStart::new(tag_name);
     if let Some(message) = message {
         tag.push_attribute(("message", message));
@@ -343,7 +343,7 @@ fn serialize_rerun(
     rerun: &TestRerun,
     flaky_or_rerun: FlakyOrRerun,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     let TestRerun {
         timestamp,
         time,
@@ -421,7 +421,7 @@ fn serialize_output(
     output: &XmlString,
     tag_name: &'static str,
     writer: &mut Writer<impl io::Write>,
-) -> quick_xml::Result<()> {
+) -> io::Result<()> {
     serialize_empty_start_tag(tag_name, writer)?;
 
     let text = BytesText::new(output.as_str());

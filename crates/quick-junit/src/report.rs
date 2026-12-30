@@ -201,9 +201,8 @@ impl Report {
     pub fn to_string(&self) -> Result<String, SerializeError> {
         let mut buf: Vec<u8> = vec![];
         self.serialize(&mut buf)?;
-        String::from_utf8(buf).map_err(|utf8_err| {
-            quick_xml::encoding::EncodingError::from(utf8_err.utf8_error()).into()
-        })
+        String::from_utf8(buf)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.utf8_error()).into())
     }
 }
 

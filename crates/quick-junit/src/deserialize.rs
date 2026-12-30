@@ -70,14 +70,14 @@ fn deserialize_report<R: BufRead>(reader: &mut Reader<R>) -> Result<Report, Dese
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) if e.name().as_ref() == b"testsuites" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "testsuites" => {
                 report = Some(parse_testsuites_element(&e, &root_path)?);
             }
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"testsuites" => {
+            Ok(Event::Empty(e)) if e.name().as_ref() == "testsuites" => {
                 report = Some(parse_testsuites_element(&e, &root_path)?);
                 properly_closed = true; // Empty elements are self-closing
             }
-            Ok(Event::Start(e)) if e.name().as_ref() == b"testsuite" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "testsuite" => {
                 if let Some(ref mut report) = report {
                     let suite_index = report.test_suites.len();
                     let test_suite =
@@ -85,7 +85,7 @@ fn deserialize_report<R: BufRead>(reader: &mut Reader<R>) -> Result<Report, Dese
                     report.test_suites.push(test_suite);
                 }
             }
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"testsuite" => {
+            Ok(Event::Empty(e)) if e.name().as_ref() == "testsuite" => {
                 if let Some(ref mut report) = report {
                     let suite_index = report.test_suites.len();
                     let test_suite =
@@ -93,7 +93,7 @@ fn deserialize_report<R: BufRead>(reader: &mut Reader<R>) -> Result<Report, Dese
                     report.test_suites.push(test_suite);
                 }
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"testsuites" => {
+            Ok(Event::End(e)) if e.name().as_ref() == "testsuites" => {
                 properly_closed = true;
                 break;
             }
@@ -101,7 +101,7 @@ fn deserialize_report<R: BufRead>(reader: &mut Reader<R>) -> Result<Report, Dese
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
-                    DeserializeErrorKind::XmlError(e),
+                    DeserializeErrorKind::from_quick_xml(e),
                     root_path.clone(),
                 ));
             }
@@ -144,43 +144,43 @@ fn parse_testsuites_element(
 
     for attr in element.attributes() {
         let attr = attr.map_err(|e| {
-            DeserializeError::new(DeserializeErrorKind::AttrError(e), path.to_vec())
+            DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), path.to_vec())
         })?;
         let mut attr_path = path.to_vec();
         match attr.key.as_ref() {
-            b"name" => {
+            "name" => {
                 attr_path.push(PathElement::Attribute("name".to_string()));
                 name = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"uuid" => {
+            "uuid" => {
                 attr_path.push(PathElement::Attribute("uuid".to_string()));
                 uuid = Some(parse_uuid(&attr.value, &attr_path)?);
             }
-            b"timestamp" => {
+            "timestamp" => {
                 attr_path.push(PathElement::Attribute("timestamp".to_string()));
                 timestamp = Some(parse_timestamp(&attr.value, &attr_path)?);
             }
-            b"time" => {
+            "time" => {
                 attr_path.push(PathElement::Attribute("time".to_string()));
                 time = Some(parse_duration(&attr.value, &attr_path)?);
             }
-            b"tests" => {
+            "tests" => {
                 attr_path.push(PathElement::Attribute("tests".to_string()));
                 tests = parse_usize(&attr.value, &attr_path)?;
             }
-            b"failures" => {
+            "failures" => {
                 attr_path.push(PathElement::Attribute("failures".to_string()));
                 failures = parse_usize(&attr.value, &attr_path)?;
             }
-            b"errors" => {
+            "errors" => {
                 attr_path.push(PathElement::Attribute("errors".to_string()));
                 errors = parse_usize(&attr.value, &attr_path)?;
             }
-            b"skipped" => {
+            "skipped" => {
                 attr_path.push(PathElement::Attribute("skipped".to_string()));
                 skipped = parse_usize(&attr.value, &attr_path)?;
             }
-            b"disabled" => {
+            "disabled" => {
                 attr_path.push(PathElement::Attribute("disabled".to_string()));
                 disabled = Some(parse_usize(&attr.value, &attr_path)?);
             }
@@ -229,39 +229,42 @@ fn deserialize_test_suite<R: BufRead>(
 
     for attr in element.attributes() {
         let attr = attr.map_err(|e| {
-            DeserializeError::new(DeserializeErrorKind::AttrError(e), element_path.clone())
+            DeserializeError::new(
+                DeserializeErrorKind::from_quick_xml(e),
+                element_path.clone(),
+            )
         })?;
         let mut attr_path = element_path.clone();
         match attr.key.as_ref() {
-            b"name" => {
+            "name" => {
                 attr_path.push(PathElement::Attribute("name".to_string()));
                 name = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"tests" => {
+            "tests" => {
                 attr_path.push(PathElement::Attribute("tests".to_string()));
                 tests = parse_usize(&attr.value, &attr_path)?;
             }
-            b"skipped" => {
+            "skipped" => {
                 attr_path.push(PathElement::Attribute("skipped".to_string()));
                 skipped = parse_usize(&attr.value, &attr_path)?;
             }
-            b"disabled" => {
+            "disabled" => {
                 attr_path.push(PathElement::Attribute("disabled".to_string()));
                 disabled = Some(parse_usize(&attr.value, &attr_path)?);
             }
-            b"errors" => {
+            "errors" => {
                 attr_path.push(PathElement::Attribute("errors".to_string()));
                 errors = parse_usize(&attr.value, &attr_path)?;
             }
-            b"failures" => {
+            "failures" => {
                 attr_path.push(PathElement::Attribute("failures".to_string()));
                 failures = parse_usize(&attr.value, &attr_path)?;
             }
-            b"timestamp" => {
+            "timestamp" => {
                 attr_path.push(PathElement::Attribute("timestamp".to_string()));
                 timestamp = Some(parse_timestamp(&attr.value, &attr_path)?);
             }
-            b"time" => {
+            "time" => {
                 attr_path.push(PathElement::Attribute("time".to_string()));
                 time = Some(parse_duration(&attr.value, &attr_path)?);
             }
@@ -311,42 +314,41 @@ fn deserialize_test_suite<R: BufRead>(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) => {
-                let element_name = e.name().as_ref().to_vec();
-                if &element_name == b"testcase" {
+                let element_name = e.name().into_inner();
+                if element_name == "testcase" {
                     let test_case =
                         deserialize_test_case(reader, e, false, &suite_path, test_cases.len())?;
                     test_cases.push(test_case);
-                } else if &element_name == b"properties" {
+                } else if element_name == "properties" {
                     properties = deserialize_properties(reader, &suite_path)?;
-                } else if &element_name == b"system-out" {
+                } else if element_name == "system-out" {
                     let mut child_path = suite_path.clone();
                     child_path.push(PathElement::SystemOut);
-                    system_out = Some(read_text_content(reader, b"system-out", &child_path)?);
-                } else if &element_name == b"system-err" {
+                    system_out = Some(read_text_content(reader, "system-out", &child_path)?);
+                } else if element_name == "system-err" {
                     let mut child_path = suite_path.clone();
                     child_path.push(PathElement::SystemErr);
-                    system_err = Some(read_text_content(reader, b"system-err", &child_path)?);
+                    system_err = Some(read_text_content(reader, "system-err", &child_path)?);
                 } else {
                     // Skip unknown elements.
-                    let tag_name = e.name().to_owned();
                     reader
-                        .read_to_end_into(tag_name, &mut Vec::new())
+                        .read_to_end_into(e.name(), &mut Vec::new())
                         .map_err(|e| {
                             DeserializeError::new(
-                                DeserializeErrorKind::XmlError(e),
+                                DeserializeErrorKind::from_quick_xml(e),
                                 suite_path.clone(),
                             )
                         })?;
                 }
             }
             Ok(Event::Empty(ref e)) => {
-                if e.name().as_ref() == b"testcase" {
+                if e.name().as_ref() == "testcase" {
                     let test_case =
                         deserialize_test_case(reader, e, true, &suite_path, test_cases.len())?;
                     test_cases.push(test_case);
                 }
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"testsuite" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "testsuite" => break,
             Ok(Event::Eof) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::InvalidStructure(
@@ -358,7 +360,7 @@ fn deserialize_test_suite<R: BufRead>(
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
-                    DeserializeErrorKind::XmlError(e),
+                    DeserializeErrorKind::from_quick_xml(e),
                     suite_path,
                 ));
             }
@@ -407,27 +409,30 @@ fn deserialize_test_case<R: BufRead>(
 
     for attr in element.attributes() {
         let attr = attr.map_err(|e| {
-            DeserializeError::new(DeserializeErrorKind::AttrError(e), element_path.clone())
+            DeserializeError::new(
+                DeserializeErrorKind::from_quick_xml(e),
+                element_path.clone(),
+            )
         })?;
         let mut attr_path = element_path.clone();
         match attr.key.as_ref() {
-            b"name" => {
+            "name" => {
                 attr_path.push(PathElement::Attribute("name".to_string()));
                 name = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"classname" => {
+            "classname" => {
                 attr_path.push(PathElement::Attribute("classname".to_string()));
                 classname = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"assertions" => {
+            "assertions" => {
                 attr_path.push(PathElement::Attribute("assertions".to_string()));
                 assertions = Some(parse_usize(&attr.value, &attr_path)?);
             }
-            b"timestamp" => {
+            "timestamp" => {
                 attr_path.push(PathElement::Attribute("timestamp".to_string()));
                 timestamp = Some(parse_timestamp(&attr.value, &attr_path)?);
             }
-            b"time" => {
+            "time" => {
                 attr_path.push(PathElement::Attribute("time".to_string()));
                 time = Some(parse_duration(&attr.value, &attr_path)?);
             }
@@ -473,45 +478,44 @@ fn deserialize_test_case<R: BufRead>(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) => {
-                let element_name = e.name().as_ref().to_vec();
+                let element_name = e.name().into_inner();
 
-                if is_status_element(&element_name) {
+                if is_status_element(element_name) {
                     let status_element = deserialize_status_element(reader, e, false, &case_path)?;
                     status_elements.push(status_element);
-                } else if &element_name == b"properties" {
+                } else if element_name == "properties" {
                     properties = deserialize_properties(reader, &case_path)?;
-                } else if &element_name == b"system-out" {
+                } else if element_name == "system-out" {
                     let mut child_path = case_path.clone();
                     child_path.push(PathElement::SystemOut);
-                    system_out = Some(read_text_content(reader, b"system-out", &child_path)?);
-                } else if &element_name == b"system-err" {
+                    system_out = Some(read_text_content(reader, "system-out", &child_path)?);
+                } else if element_name == "system-err" {
                     let mut child_path = case_path.clone();
                     child_path.push(PathElement::SystemErr);
-                    system_err = Some(read_text_content(reader, b"system-err", &child_path)?);
+                    system_err = Some(read_text_content(reader, "system-err", &child_path)?);
                 } else {
                     // Skip unknown elements.
-                    let tag_name = e.name().to_owned();
                     reader
-                        .read_to_end_into(tag_name, &mut Vec::new())
+                        .read_to_end_into(e.name(), &mut Vec::new())
                         .map_err(|e| {
                             DeserializeError::new(
-                                DeserializeErrorKind::XmlError(e),
+                                DeserializeErrorKind::from_quick_xml(e),
                                 case_path.clone(),
                             )
                         })?;
                 }
             }
             Ok(Event::Empty(ref e)) => {
-                let element_name = e.name().as_ref().to_vec();
+                let element_name = e.name().into_inner();
 
-                if is_status_element(&element_name) {
+                if is_status_element(element_name) {
                     let status_element = deserialize_status_element(reader, e, true, &case_path)?;
                     status_elements.push(status_element);
                 }
                 // Empty elements don't need special handling for properties,
                 // system-out, or system-err.
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"testcase" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "testcase" => break,
             Ok(Event::Eof) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::InvalidStructure(
@@ -523,7 +527,7 @@ fn deserialize_test_case<R: BufRead>(
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
-                    DeserializeErrorKind::XmlError(e),
+                    DeserializeErrorKind::from_quick_xml(e),
                     case_path,
                 ));
             }
@@ -622,39 +626,37 @@ fn deserialize_status_element<R: BufRead>(
     path: &[PathElement],
 ) -> Result<StatusElement, DeserializeError> {
     let (category, status_path_elem) = match element.name().as_ref() {
-        b"failure" => (
+        "failure" => (
             StatusCategory::Main(MainStatusKind::Failure),
             PathElement::Failure,
         ),
-        b"error" => (
+        "error" => (
             StatusCategory::Main(MainStatusKind::Error),
             PathElement::Error,
         ),
-        b"skipped" => (
+        "skipped" => (
             StatusCategory::Main(MainStatusKind::Skipped),
             PathElement::Skipped,
         ),
-        b"flakyFailure" => (
+        "flakyFailure" => (
             StatusCategory::Flaky(RerunStatusKind::Failure),
             PathElement::FlakyFailure,
         ),
-        b"flakyError" => (
+        "flakyError" => (
             StatusCategory::Flaky(RerunStatusKind::Error),
             PathElement::FlakyError,
         ),
-        b"rerunFailure" => (
+        "rerunFailure" => (
             StatusCategory::Rerun(RerunStatusKind::Failure),
             PathElement::RerunFailure,
         ),
-        b"rerunError" => (
+        "rerunError" => (
             StatusCategory::Rerun(RerunStatusKind::Error),
             PathElement::RerunError,
         ),
         _ => {
             return Err(DeserializeError::new(
-                DeserializeErrorKind::UnexpectedElement(
-                    String::from_utf8_lossy(element.name().as_ref()).to_string(),
-                ),
+                DeserializeErrorKind::UnexpectedElement(element.name().into_inner().to_string()),
                 path.to_vec(),
             ));
         }
@@ -670,23 +672,23 @@ fn deserialize_status_element<R: BufRead>(
 
     for attr in element.attributes() {
         let attr = attr.map_err(|e| {
-            DeserializeError::new(DeserializeErrorKind::AttrError(e), status_path.clone())
+            DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), status_path.clone())
         })?;
         let mut attr_path = status_path.clone();
         match attr.key.as_ref() {
-            b"message" => {
+            "message" => {
                 attr_path.push(PathElement::Attribute("message".to_string()));
                 message = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"type" => {
+            "type" => {
                 attr_path.push(PathElement::Attribute("type".to_string()));
                 ty = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"timestamp" => {
+            "timestamp" => {
                 attr_path.push(PathElement::Attribute("timestamp".to_string()));
                 timestamp = Some(parse_timestamp(&attr.value, &attr_path)?);
             }
-            b"time" => {
+            "time" => {
                 attr_path.push(PathElement::Attribute("time".to_string()));
                 time = Some(parse_duration(&attr.value, &attr_path)?);
             }
@@ -705,27 +707,26 @@ fn deserialize_status_element<R: BufRead>(
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
-                    let element_name = e.name().as_ref().to_vec();
-                    if &element_name == b"stackTrace" {
+                    let element_name = e.name().into_inner();
+                    if element_name == "stackTrace" {
                         let mut child_path = status_path.clone();
                         child_path.push(PathElement::Attribute("stackTrace".to_string()));
-                        stack_trace = Some(read_text_content(reader, b"stackTrace", &child_path)?);
-                    } else if &element_name == b"system-out" {
+                        stack_trace = Some(read_text_content(reader, "stackTrace", &child_path)?);
+                    } else if element_name == "system-out" {
                         let mut child_path = status_path.clone();
                         child_path.push(PathElement::SystemOut);
-                        system_out = Some(read_text_content(reader, b"system-out", &child_path)?);
-                    } else if &element_name == b"system-err" {
+                        system_out = Some(read_text_content(reader, "system-out", &child_path)?);
+                    } else if element_name == "system-err" {
                         let mut child_path = status_path.clone();
                         child_path.push(PathElement::SystemErr);
-                        system_err = Some(read_text_content(reader, b"system-err", &child_path)?);
+                        system_err = Some(read_text_content(reader, "system-err", &child_path)?);
                     } else {
                         // Skip unknown Start elements
-                        let tag_name = e.name().to_owned();
                         reader
-                            .read_to_end_into(tag_name, &mut Vec::new())
+                            .read_to_end_into(e.name(), &mut Vec::new())
                             .map_err(|e| {
                                 DeserializeError::new(
-                                    DeserializeErrorKind::XmlError(e),
+                                    DeserializeErrorKind::from_quick_xml(e),
                                     status_path.clone(),
                                 )
                             })?;
@@ -736,16 +737,10 @@ fn deserialize_status_element<R: BufRead>(
                 // the test case and test suite parsers.
                 Ok(Event::Empty(_)) => {}
                 Ok(Event::Text(ref e)) => {
-                    let text = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                        DeserializeError::new(
-                            DeserializeErrorKind::Utf8Error(e),
-                            status_path.clone(),
-                        )
-                    })?;
                     // Unescape XML entities in the text content and accumulate
-                    let unescaped = unescape_with(text, resolve_xml_entity).map_err(|e| {
+                    let unescaped = unescape_with(e, resolve_xml_entity).map_err(|e| {
                         DeserializeError::new(
-                            DeserializeErrorKind::EscapeError(e),
+                            DeserializeErrorKind::from_quick_xml(e),
                             status_path.clone(),
                         )
                     })?;
@@ -753,13 +748,7 @@ fn deserialize_status_element<R: BufRead>(
                 }
                 Ok(Event::CData(ref e)) => {
                     // CDATA sections are already unescaped, just accumulate
-                    let text = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                        DeserializeError::new(
-                            DeserializeErrorKind::Utf8Error(e),
-                            status_path.clone(),
-                        )
-                    })?;
-                    description_text.push_str(text);
+                    description_text.push_str(e);
                 }
                 Ok(Event::GeneralRef(ref e)) => {
                     push_reference(&mut description_text, e, &status_path)?;
@@ -778,7 +767,7 @@ fn deserialize_status_element<R: BufRead>(
                 Ok(_) => {}
                 Err(e) => {
                     return Err(DeserializeError::new(
-                        DeserializeErrorKind::XmlError(e),
+                        DeserializeErrorKind::from_quick_xml(e),
                         status_path,
                     ));
                 }
@@ -962,16 +951,16 @@ fn build_test_rerun(element: &RerunStatusElement) -> TestRerun {
 }
 
 /// Returns true if the element name is a test case status element.
-fn is_status_element(name: &[u8]) -> bool {
+fn is_status_element(name: &str) -> bool {
     matches!(
         name,
-        b"failure"
-            | b"error"
-            | b"skipped"
-            | b"flakyFailure"
-            | b"flakyError"
-            | b"rerunFailure"
-            | b"rerunError"
+        "failure"
+            | "error"
+            | "skipped"
+            | "flakyFailure"
+            | "flakyError"
+            | "rerunFailure"
+            | "rerunError"
     )
 }
 
@@ -989,13 +978,13 @@ fn deserialize_properties<R: BufRead>(
         match reader.read_event_into(&mut buf) {
             // Everything we need is in the attributes, so both forms are parsed
             // the same way. If there's a closing tag, the loop ignores it.
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"property" => {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "property" => {
                 let mut elem_path = prop_path.clone();
                 elem_path.push(PathElement::Property(properties.len()));
                 let property = deserialize_property(&e, &elem_path)?;
                 properties.push(property);
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"properties" => break,
+            Ok(Event::End(e)) if e.name().as_ref() == "properties" => break,
             Ok(Event::Eof) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::InvalidStructure(
@@ -1007,7 +996,7 @@ fn deserialize_properties<R: BufRead>(
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
-                    DeserializeErrorKind::XmlError(e),
+                    DeserializeErrorKind::from_quick_xml(e),
                     prop_path,
                 ));
             }
@@ -1028,15 +1017,15 @@ fn deserialize_property(
 
     for attr in element.attributes() {
         let attr = attr.map_err(|e| {
-            DeserializeError::new(DeserializeErrorKind::AttrError(e), path.to_vec())
+            DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), path.to_vec())
         })?;
         let mut attr_path = path.to_vec();
         match attr.key.as_ref() {
-            b"name" => {
+            "name" => {
                 attr_path.push(PathElement::Attribute("name".to_string()));
                 name = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
-            b"value" => {
+            "value" => {
                 attr_path.push(PathElement::Attribute("value".to_string()));
                 value = Some(parse_xml_string(&attr.value, &attr_path)?);
             }
@@ -1067,7 +1056,7 @@ fn deserialize_property(
 /// Reads text content from an element.
 fn read_text_content<R: BufRead>(
     reader: &mut Reader<R>,
-    element_name: &[u8],
+    element_name: &str,
     path: &[PathElement],
 ) -> Result<XmlString, DeserializeError> {
     let mut text = String::new();
@@ -1076,28 +1065,21 @@ fn read_text_content<R: BufRead>(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Text(e)) => {
-                let s = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                    DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec())
-                })?;
-                let unescaped = unescape_with(s, resolve_xml_entity).map_err(|e| {
-                    DeserializeError::new(DeserializeErrorKind::EscapeError(e), path.to_vec())
+                let unescaped = unescape_with(&e, resolve_xml_entity).map_err(|e| {
+                    DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), path.to_vec())
                 })?;
                 text.push_str(&unescaped);
             }
             Ok(Event::CData(e)) => {
-                // CDATA sections are already unescaped, just convert to UTF-8.
-                let s = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                    DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec())
-                })?;
-                text.push_str(s);
+                // CDATA sections are already unescaped.
+                text.push_str(&e);
             }
             Ok(Event::GeneralRef(e)) => push_reference(&mut text, &e, path)?,
             Ok(Event::End(e)) if e.name().as_ref() == element_name => break,
             Ok(Event::Eof) => {
                 return Err(DeserializeError::new(
                     DeserializeErrorKind::InvalidStructure(format!(
-                        "unexpected EOF in <{}>",
-                        String::from_utf8_lossy(element_name)
+                        "unexpected EOF in <{element_name}>"
                     )),
                     path.to_vec(),
                 ));
@@ -1105,7 +1087,7 @@ fn read_text_content<R: BufRead>(
             Ok(_) => {}
             Err(e) => {
                 return Err(DeserializeError::new(
-                    DeserializeErrorKind::XmlError(e),
+                    DeserializeErrorKind::from_quick_xml(e),
                     path.to_vec(),
                 ));
             }
@@ -1128,23 +1110,15 @@ fn push_reference(
     reference: &BytesRef<'_>,
     path: &[PathElement],
 ) -> Result<(), DeserializeError> {
-    let name = std::str::from_utf8(reference.as_ref())
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
     let character = reference.resolve_char_ref().map_err(|e| {
-        // quick-xml wraps the escape error in its general error type. We unwrap
-        // it so that a malformed reference gives the same error kind here as it
-        // does in an attribute.
-        let kind = match e {
-            quick_xml::Error::Escape(e) => DeserializeErrorKind::EscapeError(e),
-            e => DeserializeErrorKind::XmlError(e),
-        };
-        DeserializeError::new(kind, path.to_vec())
+        DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), path.to_vec())
     })?;
     if let Some(character) = character {
         text.push(character);
         return Ok(());
     }
 
+    let name: &str = reference.as_ref();
     let unescaped = resolve_xml_entity(name).ok_or_else(|| {
         DeserializeError::new(
             DeserializeErrorKind::InvalidStructure(format!("unrecognized entity: {name}")),
@@ -1172,46 +1146,40 @@ fn require_attribute<T>(
     })
 }
 
-fn parse_xml_string(bytes: &[u8], path: &[PathElement]) -> Result<XmlString, DeserializeError> {
-    let s = std::str::from_utf8(bytes)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    let unescaped = unescape_with(s, resolve_xml_entity)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::EscapeError(e), path.to_vec()))?;
+fn parse_xml_string(value: &str, path: &[PathElement]) -> Result<XmlString, DeserializeError> {
+    let unescaped = unescape_with(value, resolve_xml_entity).map_err(|e| {
+        DeserializeError::new(DeserializeErrorKind::from_quick_xml(e), path.to_vec())
+    })?;
     Ok(XmlString::new(unescaped.as_ref()))
 }
 
-fn parse_usize(bytes: &[u8], path: &[PathElement]) -> Result<usize, DeserializeError> {
-    let s = std::str::from_utf8(bytes)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    s.parse()
+fn parse_usize(value: &str, path: &[PathElement]) -> Result<usize, DeserializeError> {
+    value
+        .parse()
         .map_err(|e| DeserializeError::new(DeserializeErrorKind::ParseIntError(e), path.to_vec()))
 }
 
-fn parse_duration(bytes: &[u8], path: &[PathElement]) -> Result<Duration, DeserializeError> {
-    let s = std::str::from_utf8(bytes)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    let seconds: f64 = s.parse().map_err(|_| {
+fn parse_duration(value: &str, path: &[PathElement]) -> Result<Duration, DeserializeError> {
+    let seconds: f64 = value.parse().map_err(|_| {
         DeserializeError::new(
-            DeserializeErrorKind::ParseDurationError(s.to_string()),
+            DeserializeErrorKind::ParseDurationError(value.to_string()),
             path.to_vec(),
         )
     })?;
 
     Duration::try_from_secs_f64(seconds).map_err(|_| {
         DeserializeError::new(
-            DeserializeErrorKind::ParseDurationError(s.to_string()),
+            DeserializeErrorKind::ParseDurationError(value.to_string()),
             path.to_vec(),
         )
     })
 }
 
 fn parse_timestamp(
-    bytes: &[u8],
+    value: &str,
     path: &[PathElement],
 ) -> Result<Rfc3339Timestamp, DeserializeError> {
-    let s = std::str::from_utf8(bytes)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    s.parse().map_err(|error| {
+    value.parse().map_err(|error| {
         DeserializeError::new(
             DeserializeErrorKind::ParseTimestampError(error),
             path.to_vec(),
@@ -1219,10 +1187,8 @@ fn parse_timestamp(
     })
 }
 
-fn parse_uuid(bytes: &[u8], path: &[PathElement]) -> Result<ReportUuid, DeserializeError> {
-    let s = std::str::from_utf8(bytes)
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    let uuid = s.parse().map_err(|e| {
+fn parse_uuid(value: &str, path: &[PathElement]) -> Result<ReportUuid, DeserializeError> {
+    let uuid = value.parse().map_err(|e| {
         DeserializeError::new(DeserializeErrorKind::ParseUuidError(e), path.to_vec())
     })?;
     Ok(ReportUuid::from_untyped_uuid(uuid))
