@@ -3,7 +3,11 @@
 
 //! Tests for deserialization error paths and error kinds.
 
-use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp};
+use pretty_assertions::assert_eq;
+use quick_junit::{
+    DeserializeErrorKind, NonSuccessKind, PathElement, Property, Report, Rfc3339Timestamp,
+    TestCase, TestCaseStatus, TestRerun,
+};
 
 fn new_year_2023_utc() -> Rfc3339Timestamp {
     "2023-01-01T00:00:00Z".parse().expect("valid timestamp")
@@ -456,6 +460,56 @@ fn test_property_error_in_second() {
             PathElement::TestSuite(0, Some("suite".to_string())),
             PathElement::Properties,
             PathElement::Property(1),
+            PathElement::Attribute("value".to_string()),
+        ],
+    );
+}
+
+#[test]
+fn test_property_with_closing_tag() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="test" tests="0" failures="0" errors="0">
+    <testsuite name="suite" tests="0" disabled="0" errors="0" failures="0">
+        <properties>
+            <property name="closing-tag" value="value1"></property>
+            <property name="self-closing" value="value2"/>
+            <property name="last" value="value3"></property>
+        </properties>
+    </testsuite>
+</testsuites>"#;
+
+    let report = Report::deserialize_from_str(xml).expect("report deserialized");
+    assert_eq!(
+        report.test_suites[0].properties,
+        [
+            Property::new("closing-tag", "value1"),
+            Property::new("self-closing", "value2"),
+            Property::new("last", "value3"),
+        ],
+    );
+}
+
+#[test]
+fn test_property_with_text_missing_value() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="test" tests="0" failures="0" errors="0">
+    <testsuite name="suite" tests="0" disabled="0" errors="0" failures="0">
+        <properties>
+            <property name="prop">value</property>
+        </properties>
+    </testsuite>
+</testsuites>"#;
+
+    // We only support values in the `value` attribute, so a value in the
+    // element's text must be an error rather than a silently dropped property.
+    assert_error(
+        xml,
+        |kind| matches!(kind, DeserializeErrorKind::MissingAttribute(attr) if attr == "value"),
+        &[
+            PathElement::TestSuites,
+            PathElement::TestSuite(0, Some("suite".to_string())),
+            PathElement::Properties,
+            PathElement::Property(0),
             PathElement::Attribute("value".to_string()),
         ],
     );
@@ -1094,6 +1148,51 @@ fn test_unknown_element_in_failure() {
     } else {
         panic!("Expected NonSuccess status");
     }
+}
+
+#[test]
+fn test_self_closing_elements_in_status_element() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="test" tests="2" failures="0" errors="0">
+    <testsuite name="suite" tests="2" disabled="0" errors="0" failures="0">
+        <testcase name="self-closing">
+            <flakyFailure>before <stackTrace/><system-out/><system-err/><unknown-element/>after</flakyFailure>
+        </testcase>
+        <testcase name="with-content">
+            <flakyFailure>
+                <stackTrace>trace</stackTrace>
+                <system-out>out</system-out>
+                <system-err>err</system-err>
+                <unknown-element>content</unknown-element>
+            </flakyFailure>
+        </testcase>
+    </testsuite>
+</testsuites>"#;
+
+    let mut self_closing_run = TestRerun::new(NonSuccessKind::Failure);
+    self_closing_run.set_description("before after");
+    let mut self_closing_status = TestCaseStatus::success();
+    self_closing_status.add_rerun(self_closing_run);
+
+    let mut with_content_run = TestRerun::new(NonSuccessKind::Failure);
+    with_content_run
+        .set_stack_trace("trace")
+        .set_system_out("out")
+        .set_system_err("err");
+    let mut with_content_status = TestCaseStatus::success();
+    with_content_status.add_rerun(with_content_run);
+
+    let report = Report::deserialize_from_str(xml).expect("report deserialized");
+    // second test case has a closing tag for each element that is self-closing
+    // in the first one, so a buggy parser that looks for the end of a
+    // self-closing element would read into the second test case.
+    assert_eq!(
+        report.test_suites[0].test_cases,
+        [
+            TestCase::new("self-closing", self_closing_status),
+            TestCase::new("with-content", with_content_status),
+        ],
+    );
 }
 
 #[test]
