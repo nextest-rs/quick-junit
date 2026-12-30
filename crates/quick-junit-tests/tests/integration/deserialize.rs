@@ -8,6 +8,10 @@ use quick_junit::{
     DeserializeErrorKind, NonSuccessKind, PathElement, Property, Report, Rfc3339Timestamp,
     TestCase, TestCaseStatus, TestRerun,
 };
+use std::{
+    error::Error,
+    io::{self, BufReader, Read},
+};
 
 fn new_year_2023_utc() -> Rfc3339Timestamp {
     "2023-01-01T00:00:00Z".parse().expect("valid timestamp")
@@ -1408,6 +1412,82 @@ fn test_invalid_utf8_in_entity_reference() {
             PathElement::Failure,
         ],
     );
+}
+
+#[test]
+fn test_invalid_utf8_in_attribute() {
+    let xml = b"<testsuites name=\"test\"><testsuite name=\"\xff\"/></testsuites>";
+
+    // The parser checks that a whole tag is valid UTF-8 before we see the
+    // element, so the path is that of the parent element.
+    assert_error(
+        xml,
+        |kind| matches!(kind, DeserializeErrorKind::Utf8Error(_)),
+        &[PathElement::TestSuites],
+    );
+}
+
+#[test]
+fn test_io_error() {
+    struct FailingReader;
+
+    impl io::Read for FailingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::from_raw_os_error(5))
+        }
+    }
+
+    let xml = br#"<testsuites name="test"><testsuite name="suite">"#;
+    let reader = BufReader::new(xml.chain(FailingReader));
+
+    let error = Report::deserialize(reader).expect_err("reader fails partway through");
+    let DeserializeErrorKind::IoError(io_error) = error.kind() else {
+        panic!("expected IoError, found {:?}", error.kind());
+    };
+    assert_eq!(io_error.raw_os_error(), Some(5));
+    assert_eq!(
+        error.path(),
+        [
+            PathElement::TestSuites,
+            PathElement::TestSuite(0, Some("suite".to_string())),
+        ],
+    );
+}
+
+#[test]
+fn test_error_source_chains() {
+    let cases = [
+        (
+            r#"<testsuites tests="abc"/>"#,
+            "at testsuites/@tests: invalid integer: invalid digit found in string",
+        ),
+        (
+            r#"<testsuites name="&#0;"/>"#,
+            "at testsuites/@name: XML unescape error: invalid character reference: \
+             0x0 character is not permitted in XML",
+        ),
+        (
+            r#"<testsuites name="a" name="b"/>"#,
+            "at testsuites: attribute error: position 20: duplicated attribute, \
+             previous declaration at position 11",
+        ),
+        (
+            "<testsuites></testsuite>",
+            "at testsuites: error parsing XML: ill-formed XML: \
+             expected `</testsuites>`, but `</testsuite>` was found",
+        ),
+    ];
+
+    for (xml, expected) in cases {
+        let error = Report::deserialize_from_str(xml).expect_err("report is invalid");
+        let mut chain = error.to_string();
+        let mut source = error.source();
+        while let Some(error) = source {
+            chain.push_str(&format!(": {error}"));
+            source = error.source();
+        }
+        assert_eq!(chain, expected, "for input: {xml}");
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use quick_xml::{encoding::EncodingError, escape::EscapeError, events::attributes::AttrError};
-use std::{fmt, io};
+use std::{fmt, io, sync::Arc};
 use thiserror::Error;
 
 /// An error that occurs while serializing a [`Report`](crate::Report).
@@ -13,23 +13,7 @@ use thiserror::Error;
 #[error("error serializing JUnit report")]
 pub struct SerializeError {
     #[from]
-    inner: quick_xml::Error,
-}
-
-impl From<EncodingError> for SerializeError {
-    fn from(inner: EncodingError) -> Self {
-        Self {
-            inner: quick_xml::Error::Encoding(inner),
-        }
-    }
-}
-
-impl From<io::Error> for SerializeError {
-    fn from(inner: io::Error) -> Self {
-        Self {
-            inner: quick_xml::Error::from(inner),
-        }
-    }
+    inner: io::Error,
 }
 
 /// Represents a location in the XML document structure.
@@ -99,18 +83,18 @@ impl fmt::Display for PathElement {
 pub enum DeserializeErrorKind {
     /// An error occurred while parsing XML.
     #[error("error parsing XML")]
-    XmlError(#[from] quick_xml::Error),
+    XmlError(#[source] XmlError),
 
     /// An error occurred while parsing UTF-8.
     #[error("invalid UTF-8")]
     Utf8Error(#[from] std::str::Utf8Error),
 
     /// An error occurred while parsing an integer.
-    #[error("invalid integer: {0}")]
+    #[error("invalid integer")]
     ParseIntError(#[from] std::num::ParseIntError),
 
     /// An error occurred while parsing a float.
-    #[error("invalid float: {0}")]
+    #[error("invalid float")]
     ParseFloatError(#[from] std::num::ParseFloatError),
 
     /// An error occurred while parsing a timestamp.
@@ -122,7 +106,7 @@ pub enum DeserializeErrorKind {
     ParseDurationError(String),
 
     /// An error occurred while parsing a UUID.
-    #[error("invalid UUID: {0}")]
+    #[error("invalid UUID")]
     ParseUuidError(#[from] uuid::Error),
 
     /// Missing required attribute.
@@ -142,18 +126,73 @@ pub enum DeserializeErrorKind {
     IoError(#[from] io::Error),
 
     /// An error occurred while parsing XML attributes.
-    #[error("attribute error: {0}")]
-    AttrError(#[from] AttrError),
+    #[error("attribute error")]
+    AttrError(#[source] XmlAttrError),
 
     /// An error occurred while unescaping XML entities.
-    #[error("XML unescape error: {0}")]
-    EscapeError(#[from] EscapeError),
+    #[error("XML unescape error")]
+    EscapeError(#[source] XmlEscapeError),
 }
+
+impl DeserializeErrorKind {
+    // This is a private method rather than a `From` impl because a `From` impl
+    // would make quick-xml part of our public API.
+    pub(crate) fn from_quick_xml<E: Into<quick_xml::Error>>(error: E) -> Self {
+        match error.into() {
+            quick_xml::Error::Io(error) => {
+                // Creating a new `io::Error` loses the OS error code, so we
+                // only do that if the original is shared.
+                let error = Arc::try_unwrap(error)
+                    .unwrap_or_else(|error| io::Error::new(error.kind(), error));
+                Self::IoError(error)
+            }
+            quick_xml::Error::Encoding(EncodingError::Utf8(error)) => Self::Utf8Error(error),
+            quick_xml::Error::InvalidAttr(error) => Self::AttrError(XmlAttrError(error)),
+            quick_xml::Error::Escape(error) => Self::EscapeError(XmlEscapeError(error)),
+            error @ (quick_xml::Error::Encoding(_)
+            | quick_xml::Error::Syntax(_)
+            | quick_xml::Error::IllFormed(_)
+            | quick_xml::Error::Namespace(_)) => Self::XmlError(XmlError(error)),
+        }
+    }
+}
+
+/// An error that occurs while parsing XML.
+///
+/// Part of [`DeserializeErrorKind::XmlError`].
+///
+/// The types of the errors returned by [`source`](std::error::Error::source) are
+/// not part of the public API, and may change in any release.
+#[derive(Debug, Error)]
+#[error(transparent)]
+pub struct XmlError(quick_xml::Error);
+
+/// An error that occurs while parsing the attributes of an XML element.
+///
+/// Part of [`DeserializeErrorKind::AttrError`].
+#[derive(Debug, Error)]
+#[error(transparent)]
+pub struct XmlAttrError(AttrError);
+
+/// An error that occurs while unescaping an XML entity or character reference.
+///
+/// Part of [`DeserializeErrorKind::EscapeError`].
+///
+/// The types of the errors returned by [`source`](std::error::Error::source) are
+/// not part of the public API, and may change in any release.
+#[derive(Debug, Error)]
+#[error(transparent)]
+pub struct XmlEscapeError(EscapeError);
 
 /// An error that occurs while deserializing a [`Report`](crate::Report).
 ///
 /// Returned by [`Report::deserialize`](crate::Report::deserialize) and
 /// [`Report::deserialize_from_str`](crate::Report::deserialize_from_str).
+///
+/// The error message says where the error occurred and what kind of error it is.
+/// The underlying reason is available through
+/// [`source`](std::error::Error::source), so print the whole chain of sources
+/// when you show this error to users.
 #[derive(Debug)]
 pub struct DeserializeError {
     /// The kind of error that occurred
