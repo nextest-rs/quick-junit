@@ -1139,7 +1139,7 @@ fn test_invalid_character_reference_in_system_out() {
 
     assert_error(
         xml,
-        |kind| matches!(kind, DeserializeErrorKind::XmlError(_)),
+        |kind| matches!(kind, DeserializeErrorKind::EscapeError(_)),
         &[
             PathElement::TestSuites,
             PathElement::TestSuite(0, Some("suite".to_string())),

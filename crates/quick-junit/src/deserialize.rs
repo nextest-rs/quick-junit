@@ -1130,9 +1130,16 @@ fn push_reference(
 ) -> Result<(), DeserializeError> {
     let name = std::str::from_utf8(reference.as_ref())
         .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
-    let character = reference
-        .resolve_char_ref()
-        .map_err(|e| DeserializeError::new(DeserializeErrorKind::XmlError(e), path.to_vec()))?;
+    let character = reference.resolve_char_ref().map_err(|e| {
+        // quick-xml wraps the escape error in its general error type. We unwrap
+        // it so that a malformed reference gives the same error kind here as it
+        // does in an attribute.
+        let kind = match e {
+            quick_xml::Error::Escape(e) => DeserializeErrorKind::EscapeError(e),
+            e => DeserializeErrorKind::XmlError(e),
+        };
+        DeserializeError::new(kind, path.to_vec())
+    })?;
     if let Some(character) = character {
         text.push(character);
         return Ok(());
