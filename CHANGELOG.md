@@ -5,6 +5,12 @@
 
 ### Fixed
 
+- Self-closing elements inside a failure, error, or other status element, such as `<failure><system-out/></failure>`, are now deserialized correctly. Previously, quick-junit read past the self-closing element in search of a closing tag. If a later test case had a matching closing tag, test cases could be silently dropped. Otherwise, the report was rejected.
+
+- Properties written with a closing tag, such as `<property name="key" value="value"></property>`, are now deserialized. Previously, they were silently dropped.
+
+  As part of this fix, a property without a `value` attribute, such as `<property name="key">value</property>`, is now rejected with a missing attribute error. Self-closing properties without a `value` were already rejected.
+
 - Character references such as `&#13;` in element text are now deserialized, rather than rejected as unrecognized entities.
 
 ## [0.9.0] - 2026-12-17

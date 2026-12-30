@@ -704,7 +704,7 @@ fn deserialize_status_element<R: BufRead>(
         let mut buf = Vec::new();
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+                Ok(Event::Start(ref e)) => {
                     let element_name = e.name().as_ref().to_vec();
                     if &element_name == b"stackTrace" {
                         let mut child_path = status_path.clone();
@@ -731,6 +731,10 @@ fn deserialize_status_element<R: BufRead>(
                             })?;
                     }
                 }
+                // A self-closing child doesn't have a content or end tag, so
+                // don't read ahead for one. We leave its field unset similar to
+                // the test case and test suite parsers.
+                Ok(Event::Empty(_)) => {}
                 Ok(Event::Text(ref e)) => {
                     let text = std::str::from_utf8(e.as_ref()).map_err(|e| {
                         DeserializeError::new(
@@ -983,7 +987,9 @@ fn deserialize_properties<R: BufRead>(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"property" => {
+            // Everything we need is in the attributes, so both forms are parsed
+            // the same way. If there's a closing tag, the loop ignores it.
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"property" => {
                 let mut elem_path = prop_path.clone();
                 elem_path.push(PathElement::Property(properties.len()));
                 let property = deserialize_property(&e, &elem_path)?;
