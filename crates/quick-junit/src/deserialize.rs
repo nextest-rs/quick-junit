@@ -11,7 +11,7 @@ use newtype_uuid::GenericUuid;
 use quick_xml::{
     Reader,
     escape::{resolve_xml_entity, unescape_with},
-    events::{BytesStart, Event},
+    events::{BytesRef, BytesStart, Event},
 };
 use std::{io::BufRead, time::Duration};
 
@@ -762,22 +762,7 @@ fn deserialize_status_element<R: BufRead>(
                     description_text.push_str(text);
                 }
                 Ok(Event::GeneralRef(ref e)) => {
-                    // Handle entity references like &quot;, &amp;, etc.
-                    let entity_name = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                        DeserializeError::new(
-                            DeserializeErrorKind::Utf8Error(e),
-                            status_path.clone(),
-                        )
-                    })?;
-                    let unescaped = resolve_xml_entity(entity_name).ok_or_else(|| {
-                        DeserializeError::new(
-                            DeserializeErrorKind::InvalidStructure(format!(
-                                "unrecognized entity: {entity_name}",
-                            )),
-                            status_path.clone(),
-                        )
-                    })?;
-                    description_text.push_str(unescaped);
+                    push_reference(&mut description_text, e, &status_path)?;
                 }
                 Ok(Event::End(ref e)) if is_status_element(e.name().as_ref()) => {
                     break;
@@ -1106,20 +1091,7 @@ fn read_text_content<R: BufRead>(
                 })?;
                 text.push_str(s);
             }
-            Ok(Event::GeneralRef(e)) => {
-                let entity_name = std::str::from_utf8(e.as_ref()).map_err(|e| {
-                    DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec())
-                })?;
-                let unescaped = resolve_xml_entity(entity_name).ok_or_else(|| {
-                    DeserializeError::new(
-                        DeserializeErrorKind::InvalidStructure(format!(
-                            "unrecognized entity: {entity_name}",
-                        )),
-                        path.to_vec(),
-                    )
-                })?;
-                text.push_str(unescaped);
-            }
+            Ok(Event::GeneralRef(e)) => push_reference(&mut text, &e, path)?,
             Ok(Event::End(e)) if e.name().as_ref() == element_name => break,
             Ok(Event::Eof) => {
                 return Err(DeserializeError::new(
@@ -1148,6 +1120,40 @@ fn read_text_content<R: BufRead>(
 // ---
 // Helper functions
 // ---
+
+/// Appends the text for a reference: either a character reference like `&#13;`
+/// or `&#xD;`, or a predefined entity like `&quot;`.
+fn push_reference(
+    text: &mut String,
+    reference: &BytesRef<'_>,
+    path: &[PathElement],
+) -> Result<(), DeserializeError> {
+    let name = std::str::from_utf8(reference.as_ref())
+        .map_err(|e| DeserializeError::new(DeserializeErrorKind::Utf8Error(e), path.to_vec()))?;
+    let character = reference.resolve_char_ref().map_err(|e| {
+        // quick-xml wraps the escape error in its general error type. We unwrap
+        // it so that a malformed reference gives the same error kind here as it
+        // does in an attribute.
+        let kind = match e {
+            quick_xml::Error::Escape(e) => DeserializeErrorKind::EscapeError(e),
+            e => DeserializeErrorKind::XmlError(e),
+        };
+        DeserializeError::new(kind, path.to_vec())
+    })?;
+    if let Some(character) = character {
+        text.push(character);
+        return Ok(());
+    }
+
+    let unescaped = resolve_xml_entity(name).ok_or_else(|| {
+        DeserializeError::new(
+            DeserializeErrorKind::InvalidStructure(format!("unrecognized entity: {name}")),
+            path.to_vec(),
+        )
+    })?;
+    text.push_str(unescaped);
+    Ok(())
+}
 
 /// Requires that an attribute was present, returning a `MissingAttribute`
 /// error if it was `None`.

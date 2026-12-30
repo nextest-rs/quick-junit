@@ -11,6 +11,8 @@
 
   As part of this fix, a property without a `value` attribute, such as `<property name="key">value</property>`, is now rejected with a missing attribute error. Self-closing properties without a `value` were already rejected.
 
+- Character references such as `&#13;` in element text are now deserialized, rather than rejected as unrecognized entities. Thanks [@TrapsterDK](https://github.com/TrapsterDK) for your first contribution!
+
 ## [0.9.0] - 2026-12-17
 
 ### Changed
