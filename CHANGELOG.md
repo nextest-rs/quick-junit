@@ -3,6 +3,8 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+## [0.9.1] - 2026-12-30
+
 ### Fixed
 
 - Self-closing elements inside a failure, error, or other status element, such as `<failure><system-out/></failure>`, are now deserialized correctly. Previously, quick-junit read past the self-closing element in search of a closing tag. If a later test case had a matching closing tag, test cases could be silently dropped. Otherwise, the report was rejected.
@@ -199,6 +201,7 @@ Internal dependency update: `quick-xml` updated to 0.37.1.
 - Initial version.
 
 <!-- next-url -->
+[0.9.1]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.9.1
 [0.9.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.9.0
 [0.8.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.8.0
 [0.7.0]: https://github.com/nextest-rs/quick-junit/releases/tag/quick-junit-0.7.0
